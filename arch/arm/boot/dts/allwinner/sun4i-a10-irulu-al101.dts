@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Device Tree for iRULU AL101 (Flytouch 8 / YonesTopTech A10-BC1003-V1.5)
+ * Derived from stock sys_config1.fex and boot logs.
+ */
+
+/dts-v1/;
+#include "sun4i-a10.dtsi"
+#include "sunxi-common-regulators.dtsi"
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/pwm/pwm.h>
+
+/ {
+	model = "iRULU AL101 (A10-BC1003-V1.5)";
+	compatible = "irulu,al101", "allwinner,sun4i-a10";
+
+	aliases {
+		serial0 = &uart0;
+		ethernet0 = &emac;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm 0 1000000 0>; /* PB2, 1000 Hz, lcd_pwm_pol = 1 */
+		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
+		default-brightness-level = <8>;
+		enable-gpios = <&pio 7 7 GPIO_ACTIVE_HIGH>; /* PH7 (lcd_bl_en) */
+		power-supply = <&reg_vcc3v3>;
+	};
+
+	reg_lcd_power: regulator-lcd-power {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-lcd";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-active-high;
+		gpio = <&pio 7 8 GPIO_ACTIVE_HIGH>; /* PH8 (lcd_power) */
+	};
+
+	reg_emac_power: regulator-emac-power {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-emac";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-active-high;
+		gpio = <&pio 0 17 GPIO_ACTIVE_HIGH>; /* PA17 (emac_power) */
+	};
+
+	reg_csi1_power: regulator-csi1-power {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-csi1";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		enable-active-high;
+		gpio = <&pio 7 17 GPIO_ACTIVE_HIGH>; /* PH17 (csi_power_en) */
+	};
+
+	/* Innolux N101L6 10.1" 1024x600 18-bit single-channel LVDS panel */
+	panel: panel {
+		compatible = "innolux,n101l6", "panel-lvds";
+		backlight = <&backlight>;
+		power-supply = <&reg_lcd_power>;
+		width-mm = <222>;
+		height-mm = <125>;
+		data-mapping = "jeida-18";
+
+		panel-timing {
+			/* FEX: dclk=44MHz, ht=1184, hbp=156, vt=1238/2=619, vbp=17 (~60.03Hz) */
+			clock-frequency = <44000000>;
+			hactive = <1024>;
+			vactive = <600>;
+			hfront-porch = <4>;
+			hsync-len = <20>;
+			hback-porch = <136>;
+			vfront-porch = <2>;
+			vsync-len = <3>;
+			vback-porch = <14>;
+			de-active = <1>;
+		};
+
+		port {
+			panel_input: endpoint {
+				remote-endpoint = <&tcon0_out_lvds>;
+			};
+		};
+	};
+
+	hdmi-connector {
+		compatible = "hdmi-connector";
+		type = "c";
+
+		port {
+			hdmi_con_in: endpoint {
+				remote-endpoint = <&hdmi_out_con>;
+			};
+		};
+	};
+
+	battery: battery {
+		compatible = "simple-battery";
+		charge-full-design-microamp-hours = <4000000>;
+		constant-charge-voltage-max-microvolt = <4200000>;
+		voltage-min-design-microvolt = <3300000>;
+		voltage-max-design-microvolt = <4200000>;
+		factory-internal-resistance-micro-ohms = <100000>;
+	};
+};
+
+&codec {
+	allwinner,pa-gpios = <&pio 7 15 GPIO_ACTIVE_HIGH>; /* PH15 (audio_pa_ctrl) */
+	status = "okay";
+};
+
+&cpu0 {
+	cpu-supply = <&reg_dcdc2>;
+};
+
+&de {
+	status = "okay";
+};
+
+&ehci0 {
+	status = "okay";
+};
+
+&ehci1 {
+	/* Hosts internal Realtek RTL8188EU USB Wi-Fi (0bda:8179) */
+	status = "okay";
+};
+
+&emac {
+	pinctrl-names = "default";
+	pinctrl-0 = <&emac_pins>;
+	phy-handle = <&phy1>;
+	phy-supply = <&reg_emac_power>;
+	status = "okay";
+};
+
+&emac_sram {
+	status = "okay";
+};
+
+&mdio {
+	status = "okay";
+
+	phy1: ethernet-phy@1 {
+		reg = <1>;
+	};
+};
+
+&hdmi {
+	status = "okay";
+};
+
+&hdmi_out {
+	hdmi_out_con: endpoint {
+		remote-endpoint = <&hdmi_con_in>;
+	};
+};
+
+&i2c0 {
+	status = "okay";
+
+	axp209: pmic@34 {
+		reg = <0x34>;
+		interrupts = <0>;
+	};
+};
+
+#include "axp209.dtsi"
+
+&battery_power_supply {
+	monitored-battery = <&battery>;
+	status = "okay";
+};
+
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1_pins>;
+	status = "okay";
+
+	/* MEMSIC MXC622x accelerometer (FEX: mxc622x @ 0x15) */
+	accelerometer@15 {
+		compatible = "memsic,mxc6255";
+		reg = <0x15>;
+		interrupt-parent = <&pio>;
+		interrupts = <7 0 IRQ_TYPE_EDGE_RISING>; /* PH0 (gsensor_int1) */
+	};
+
+	/* GalaxyCore GC0308 VGA camera (FEX: 8-bit 0x42 -> 7-bit 0x21) */
+	gc0308: camera@21 {
+		compatible = "galaxycore,gc0308";
+		reg = <0x21>;
+		clocks = <&ccu CLK_CSI1>;
+		clock-names = "xclk";
+		reset-gpios = <&pio 7 14 GPIO_ACTIVE_LOW>;  /* PH14 (csi_reset) */
+		powerdown-gpios = <&pio 7 19 GPIO_ACTIVE_HIGH>; /* PH19 (csi_stby) */
+		avdd-supply = <&reg_csi1_power>;
+		dvdd-supply = <&reg_csi1_power>;
+		iovdd-supply = <&reg_csi1_power>;
+		status = "disabled"; /* Enable once CSI1 pipeline is verified */
+	};
+};
+
+&i2c2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c2_pins>;
+	status = "okay";
+};
+
+&ir0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&ir0_rx_pins>;
+	status = "okay";
+};
+
+&lradc {
+	vref-supply = <&reg_ldo2>;
+	status = "okay";
+
+	/* Measured via devmem 0x01c2280c on stock firmware (vref = 2000mV, 6-bit ADC) */
+	button-571 {
+		label = "Volume Up";
+		linux,code = <KEY_VOLUMEUP>;
+		channel = <0>;
+		voltage = <571428>; /* 0x12 */
+	};
+
+	button-794 {
+		label = "Volume Down";
+		linux,code = <KEY_VOLUMEDOWN>;
+		channel = <0>;
+		voltage = <793650>; /* 0x19 */
+	};
+
+	button-952 {
+		label = "Home";
+		linux,code = <KEY_HOME>;
+		channel = <0>;
+		voltage = <952380>; /* 0x1E */
+	};
+
+	button-1143 {
+		label = "Back";
+		linux,code = <KEY_BACK>;
+		channel = <0>;
+		voltage = <1142857>; /* 0x24 */
+	};
+
+	button-1397 {
+		label = "Menu";
+		linux,code = <KEY_MENU>;
+		channel = <0>;
+		voltage = <1396825>; /* 0x2C */
+	};
+};
+
+&mmc0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&mmc0_pins>;
+	vmmc-supply = <&reg_vcc3v3>;
+	bus-width = <4>;
+	cd-gpios = <&pio 7 1 GPIO_ACTIVE_LOW>; /* PH1 */
+	status = "okay";
+};
+
+&ohci0 {
+	status = "okay";
+};
+
+&ohci1 {
+	status = "okay";
+};
+
+&otg_sram {
+	status = "okay";
+};
+
+&pio {
+	lcd_lvds0_pins: lcd-lvds0-pins {
+		pins = "PD0", "PD1", "PD2", "PD3", "PD4",
+		       "PD5", "PD6", "PD7", "PD8", "PD9";
+		function = "lvds0";
+	};
+};
+
+&pwm {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm0_pin>;
+	status = "okay";
+};
+
+&reg_dcdc2 {
+	regulator-always-on;
+	regulator-min-microvolt = <1000000>;
+	regulator-max-microvolt = <1400000>;
+	regulator-name = "vdd-cpu";
+};
+
+&reg_dcdc3 {
+	regulator-always-on;
+	regulator-min-microvolt = <1250000>;
+	regulator-max-microvolt = <1250000>;
+	regulator-name = "vdd-int-dll";
+};
+
+&reg_ldo1 {
+	regulator-name = "vdd-rtc";
+};
+
+&reg_ldo2 {
+	regulator-always-on;
+	regulator-min-microvolt = <3000000>;
+	regulator-max-microvolt = <3000000>;
+	regulator-name = "avcc";
+};
+
+&reg_ldo3 {
+	regulator-always-on;
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+	regulator-name = "vdd-csi-ldo3";
+};
+
+&reg_ldo4 {
+	regulator-always-on;
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+	regulator-name = "vdd-ldo4";
+};
+
+&reg_usb0_vbus {
+	status = "okay";
+};
+
+&reg_usb1_vbus {
+	status = "okay";
+};
+
+&reg_usb2_vbus {
+	status = "okay";
+};
+
+&rtp {
+	allwinner,ts-attached;
+	status = "okay";
+};
+
+/*
+ * A10 shares the exact same TCON0 LVDS hardware as A20, but sun4i-a10-tcon
+ * doesn't set .supports_lvds in sun4i_tcon.c; use sun7i-a20-tcon0 quirks.
+ */
+&tcon0 {
+	compatible = "allwinner,sun7i-a20-tcon0";
+	resets = <&ccu RST_TCON0>, <&ccu RST_LVDS>;
+	reset-names = "lcd", "lvds";
+	pinctrl-names = "default";
+	pinctrl-0 = <&lcd_lvds0_pins>;
+};
+
+&tcon0_out {
+	tcon0_out_lvds: endpoint@0 {
+		reg = <0>;
+		remote-endpoint = <&panel_input>;
+	};
+};
+
+&uart0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0_pb_pins>;
+	status = "okay";
+};
+
+&usb_otg {
+	dr_mode = "otg";
+	status = "okay";
+};
+
+&usbphy {
+	usb0_id_det-gpios = <&pio 7 4 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>; /* PH4 */
+	usb0_vbus_det-gpios = <&pio 7 5 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>; /* PH5 */
+	usb0_vbus-supply = <&reg_usb0_vbus>;
+	usb1_vbus-supply = <&reg_usb1_vbus>;
+	usb2_vbus-supply = <&reg_usb2_vbus>;
+	status = "okay";
+};

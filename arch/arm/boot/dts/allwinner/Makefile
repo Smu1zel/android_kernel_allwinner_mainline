@@ -11,6 +11,7 @@ dtb-$(CONFIG_MACH_SUN4I) += \
 	sun4i-a10-inet1.dtb \
 	sun4i-a10-inet97fv2.dtb \
 	sun4i-a10-inet9f-rev03.dtb \
+	sun4i-a10-irulu-al101.dtb \
 	sun4i-a10-itead-iteaduino-plus.dtb \
 	sun4i-a10-jesurun-q5.dtb \
 	sun4i-a10-marsboard.dtb \
@@ -34,6 +35,7 @@ dtb-$(CONFIG_MACH_SUN4I) += \
 	sun4i-a10-inet1.dtb \
 	sun4i-a10-inet97fv2.dtb \
 	sun4i-a10-inet9f-rev03.dtb \
+	sun4i-a10-irulu-al101.dtb \
 	sun4i-a10-itead-iteaduino-plus.dtb \
 	sun4i-a10-jesurun-q5.dtb \
 	sun4i-a10-marsboard.dtb \
