@@ -40,6 +40,7 @@
 		regulator-name = "vcc-lcd";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
+		regulator-boot-on;
 		enable-active-high;
 		gpio = <&pio 7 8 GPIO_ACTIVE_HIGH>; /* PH8 (lcd_power) */
 	};
