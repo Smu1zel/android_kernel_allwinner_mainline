@@ -139,10 +139,21 @@
 #define __diag_clang_23(s)
 #endif
 
+#if CONFIG_CLANG_VERSION >= 130000
 #define __diag_clang_13(s)	__diag(s)
+#else
+#define __diag_clang_13(s)
+#endif
+
+#if CONFIG_CLANG_VERSION >= 110000
+#define __diag_clang_11(s)	__diag(s)
+#else
+#define __diag_clang_11(s)
+#endif
+
 
 #define __diag_ignore_all(option, comment) \
-	__diag_clang(13, ignore, option)
+	__diag_clang(11, ignore, option)
 
 /*
  * clang has horrible behavior with "g" or "rm" constraints for asm
