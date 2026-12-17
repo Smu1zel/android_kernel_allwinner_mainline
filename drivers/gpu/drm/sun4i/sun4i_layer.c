@@ -195,6 +195,7 @@ static struct sun4i_layer *sun4i_layer_init_one(struct drm_device *drm,
 	const uint64_t *modifiers = sun4i_layer_modifiers;
 	const uint32_t *formats = sun4i_layer_formats;
 	unsigned int formats_len = ARRAY_SIZE(sun4i_layer_formats);
+	u32 swap_formats[ARRAY_SIZE(sun4i_layer_formats) + 2];
 	struct sun4i_layer *layer;
 	int ret;
 
@@ -209,6 +210,13 @@ static struct sun4i_layer *sun4i_layer_init_one(struct drm_device *drm,
 		formats = sun4i_backend_layer_formats;
 		formats_len = ARRAY_SIZE(sun4i_backend_layer_formats);
 		modifiers = NULL;
+	}
+
+	if (backend->quirks->supports_rb_swap) {
+		memcpy(swap_formats, formats, formats_len * sizeof(*formats));
+		swap_formats[formats_len++] = DRM_FORMAT_XBGR8888;
+		swap_formats[formats_len++] = DRM_FORMAT_ABGR8888;
+		formats = swap_formats;
 	}
 
 	/* possible crtcs are set later */

@@ -31,14 +31,6 @@
 #include "sun4i_layer.h"
 #include "sunxi_engine.h"
 
-struct sun4i_backend_quirks {
-	/* backend <-> TCON muxing selection done in backend */
-	bool needs_output_muxing;
-
-	/* alpha at the lowest z position is not always supported */
-	bool supports_lowest_plane_alpha;
-};
-
 static const u32 sunxi_rgb2yuv_coef[12] = {
 	0x00000107, 0x00000204, 0x00000064, 0x00000108,
 	0x00003f69, 0x00003ed6, 0x000001c1, 0x00000808,
@@ -100,6 +92,16 @@ void sun4i_backend_layer_enable(struct sun4i_backend *backend,
 static int sun4i_backend_drm_format_to_layer(u32 format, u32 *mode)
 {
 	switch (format) {
+	case DRM_FORMAT_ABGR8888:
+		*mode = SUN4I_BACKEND_LAY_FBFMT_ARGB8888 |
+			SUN4I_BACKEND_ATTCTL_REG1_LAY_RB_SWAP;
+		break;
+
+	case DRM_FORMAT_XBGR8888:
+		*mode = SUN4I_BACKEND_LAY_FBFMT_XRGB8888 |
+			SUN4I_BACKEND_ATTCTL_REG1_LAY_RB_SWAP;
+		break;
+
 	case DRM_FORMAT_ARGB8888:
 		*mode = SUN4I_BACKEND_LAY_FBFMT_ARGB8888;
 		break;
@@ -140,6 +142,7 @@ static int sun4i_backend_drm_format_to_layer(u32 format, u32 *mode)
 }
 
 static const uint32_t sun4i_backend_formats[] = {
+	DRM_FORMAT_ABGR8888,
 	DRM_FORMAT_ARGB1555,
 	DRM_FORMAT_ARGB4444,
 	DRM_FORMAT_ARGB8888,
@@ -149,6 +152,7 @@ static const uint32_t sun4i_backend_formats[] = {
 	DRM_FORMAT_RGBA5551,
 	DRM_FORMAT_UYVY,
 	DRM_FORMAT_VYUY,
+	DRM_FORMAT_XBGR8888,
 	DRM_FORMAT_XRGB8888,
 	DRM_FORMAT_YUYV,
 	DRM_FORMAT_YVYU,
@@ -249,6 +253,19 @@ static int sun4i_backend_update_yuv_format(struct sun4i_backend *backend,
 	return 0;
 }
 
+static void sun4i_backend_set_layer_format(struct sun4i_backend *backend,
+					   int layer, u32 val)
+{
+	u32 mask = SUN4I_BACKEND_ATTCTL_REG1_LAY_FBFMT;
+
+	/* DE_BE_Layer_Set_Format in the sunxi BSP calls bit 2 br_swap. */
+	if (backend->quirks->supports_rb_swap)
+		mask |= SUN4I_BACKEND_ATTCTL_REG1_LAY_RB_SWAP;
+
+	regmap_update_bits(backend->engine.regs,
+			   SUN4I_BACKEND_ATTCTL_REG1(layer), mask, val);
+}
+
 int sun4i_backend_update_layer_formats(struct sun4i_backend *backend,
 				       int layer, struct drm_plane *plane)
 {
@@ -270,8 +287,13 @@ int sun4i_backend_update_layer_formats(struct sun4i_backend *backend,
 			   SUN4I_BACKEND_ATTCTL_REG0_LAY_GLBALPHA_EN,
 			   val);
 
-	if (fb->format->is_yuv)
+	if (fb->format->is_yuv) {
+		if (backend->quirks->supports_rb_swap)
+			regmap_clear_bits(backend->engine.regs,
+					  SUN4I_BACKEND_ATTCTL_REG1(layer),
+					  SUN4I_BACKEND_ATTCTL_REG1_LAY_RB_SWAP);
 		return sun4i_backend_update_yuv_format(backend, layer, plane);
+	}
 
 	ret = sun4i_backend_drm_format_to_layer(fb->format->format, &val);
 	if (ret) {
@@ -279,9 +301,7 @@ int sun4i_backend_update_layer_formats(struct sun4i_backend *backend,
 		return ret;
 	}
 
-	regmap_update_bits(backend->engine.regs,
-			   SUN4I_BACKEND_ATTCTL_REG1(layer),
-			   SUN4I_BACKEND_ATTCTL_REG1_LAY_FBFMT, val);
+	sun4i_backend_set_layer_format(backend, layer, val);
 
 	return 0;
 }
@@ -303,9 +323,7 @@ int sun4i_backend_update_layer_frontend(struct sun4i_backend *backend,
 			   SUN4I_BACKEND_ATTCTL_REG0_LAY_VDOEN,
 			   SUN4I_BACKEND_ATTCTL_REG0_LAY_VDOEN);
 
-	regmap_update_bits(backend->engine.regs,
-			   SUN4I_BACKEND_ATTCTL_REG1(layer),
-			   SUN4I_BACKEND_ATTCTL_REG1_LAY_FBFMT, val);
+	sun4i_backend_set_layer_format(backend, layer, val);
 
 	return 0;
 }
@@ -978,6 +996,7 @@ static void sun4i_backend_remove(struct platform_device *pdev)
 
 static const struct sun4i_backend_quirks sun4i_backend_quirks = {
 	.needs_output_muxing = true,
+	.supports_rb_swap = true,
 };
 
 static const struct sun4i_backend_quirks sun5i_backend_quirks = {
