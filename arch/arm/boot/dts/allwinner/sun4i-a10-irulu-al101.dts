@@ -351,6 +351,8 @@
 
 &rtp {
 	allwinner,ts-attached;
+	touchscreen-inverted-y;
+	touchscreen-swapped-x-y;
 	status = "okay";
 };
 
