@@ -10,6 +10,9 @@ maintainers:
   - Chen-Yu Tsai <wens@csie.org>
   - Maxime Ripard <mripard@kernel.org>
 
+allOf:
+  - $ref: /schemas/input/touchscreen/touchscreen.yaml#
+
 properties:
   "#thermal-sensor-cells":
     const: 0
@@ -58,7 +61,7 @@ required:
   - reg
   - interrupts
 
-additionalProperties: false
+unevaluatedProperties: false
 
 examples:
   - |
@@ -67,6 +70,8 @@ examples:
         reg = <0x01c25000 0x100>;
         interrupts = <29>;
         allwinner,ts-attached;
+        touchscreen-inverted-y;
+        touchscreen-swapped-x-y;
         #thermal-sensor-cells = <0>;
         /* sensitive/noisy touch panel */
         allwinner,tp-sensitive-adjust = <0>;
