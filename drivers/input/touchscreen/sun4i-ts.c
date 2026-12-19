@@ -32,6 +32,7 @@
 #include <linux/thermal.h>
 #include <linux/init.h>
 #include <linux/input.h>
+#include <linux/input/touchscreen.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/module.h>
@@ -106,6 +107,7 @@
 struct sun4i_ts_data {
 	struct device *dev;
 	struct input_dev *input;
+	struct touchscreen_properties prop;
 	void __iomem *base;
 	unsigned int irq;
 	bool ignore_fifo_data;
@@ -123,8 +125,7 @@ static void sun4i_ts_irq_handle_input(struct sun4i_ts_data *ts, u32 reg_val)
 		y = readl(ts->base + TP_DATA);
 		/* The 1st location reported after an up event is unreliable */
 		if (!ts->ignore_fifo_data) {
-			input_report_abs(ts->input, ABS_X, x);
-			input_report_abs(ts->input, ABS_Y, y);
+			touchscreen_report_pos(ts->input, &ts->prop, x, y, false);
 			/*
 			 * The hardware has a separate down status bit, but
 			 * that gets set before we get the first location,
@@ -298,6 +299,7 @@ static int sun4i_ts_probe(struct platform_device *pdev)
 		__set_bit(BTN_TOUCH, ts->input->keybit);
 		input_set_abs_params(ts->input, ABS_X, 0, 4095, 0, 0);
 		input_set_abs_params(ts->input, ABS_Y, 0, 4095, 0, 0);
+		touchscreen_parse_properties(ts->input, false, &ts->prop);
 		input_set_drvdata(ts->input, ts);
 	}
 
